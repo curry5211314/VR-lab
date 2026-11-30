@@ -45,6 +45,13 @@ namespace Group07.Chains
             transform.localRotation = baseRotation;
         }
 
+        /// <summary>恢复姿态改变后重新以当前姿势作为呼吸基准（站立后由 DeerRecoveryPose 调用）。</summary>
+        public void Rebase()
+        {
+            basePosition = transform.localPosition;
+            baseRotation = transform.localRotation;
+        }
+
         private void Update()
         {
             float t = Time.time;

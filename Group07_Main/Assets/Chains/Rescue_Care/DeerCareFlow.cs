@@ -36,6 +36,7 @@ namespace Group07.Chains
         [Header("受击与阶段表现")]
         [SerializeField] private Transform deerRoot;
         [SerializeField] private Transform deerHead;
+        [SerializeField] private DeerRecoveryPose recoveryPose;
         [SerializeField] private GameObject hitEffect;
         [SerializeField] private float hitEffectScale = 0.6f;
         [SerializeField] private Light stageLight;
@@ -60,6 +61,7 @@ namespace Group07.Chains
         private StoryStateController state;
         private int hitCount;
         private Coroutine missRoutine;
+        private Quaternion headRestRotation = Quaternion.identity;
 
         public override string ChainId => "Rescue_Care";
         public override string DisplayName => "内旋护理";
@@ -92,6 +94,12 @@ namespace Group07.Chains
 
         private void Awake()
         {
+            if (deerHead != null)
+            {
+                // 小鹿是静态侧卧姿态，头部初始旋转就是“卧姿基准”，复位时必须回到这里而不是 identity。
+                headRestRotation = deerHead.localRotation;
+            }
+
             ShowGuideDemo();
         }
 
@@ -157,6 +165,11 @@ namespace Group07.Chains
 
                 ApplyStageVisual(newStage, false);
 
+                if (recoveryPose != null)
+                {
+                    recoveryPose.SetStage(newStage);
+                }
+
                 if (dustEffect != null)
                 {
                     dustEffect.SetActive(false);
@@ -169,7 +182,7 @@ namespace Group07.Chains
             }
 
             CleanBedding(hit.side, hit.index);
-            PlayHitReaction(hit);
+            PlayHitReaction(hit, newStage >= 0);
         }
 
         public override void OnTargetMiss(int index)
@@ -197,10 +210,14 @@ namespace Group07.Chains
                 dustEffect.SetActive(false);
             }
 
-            if (deerHead != null)
+            if (recoveryPose != null)
+            {
+                recoveryPose.SetStage(3);
+            }
+            else if (deerHead != null)
             {
                 deerHead.DOKill();
-                deerHead.DOLocalRotate(new Vector3(-10f, 0f, 0f), 0.6f).SetEase(Ease.OutBack);
+                deerHead.DOLocalRotateQuaternion(headRestRotation * Quaternion.Euler(-10f, 0f, 0f), 0.6f).SetEase(Ease.OutBack);
             }
         }
 
@@ -221,18 +238,17 @@ namespace Group07.Chains
             }
         }
 
-        private void PlayHitReaction(StoryHitInfo hit)
+        private void PlayHitReaction(StoryHitInfo hit, bool skipHeadPunch)
         {
             SpawnHitEffect(hit);
 
             if (deerRoot != null)
             {
-                deerRoot.DOKill();
                 deerRoot.localScale = Vector3.one;
                 deerRoot.DOPunchScale(Vector3.one * 0.06f, 0.25f, 3, 0.5f);
             }
 
-            if (deerHead != null)
+            if (!skipHeadPunch && deerHead != null)
             {
                 deerHead.DOKill();
                 deerHead.DOPunchRotation(new Vector3(-8f, 0f, 0f), 0.3f, 2, 0.5f);
@@ -304,6 +320,11 @@ namespace Group07.Chains
 
         private void ResetVisuals()
         {
+            if (recoveryPose != null)
+            {
+                recoveryPose.SetStage(0, true);
+            }
+
             if (deerRoot != null)
             {
                 deerRoot.DOKill();
@@ -313,7 +334,7 @@ namespace Group07.Chains
             if (deerHead != null)
             {
                 deerHead.DOKill();
-                deerHead.localRotation = Quaternion.identity;
+                deerHead.localRotation = headRestRotation;
             }
 
             ApplyStageVisual(0, true);
