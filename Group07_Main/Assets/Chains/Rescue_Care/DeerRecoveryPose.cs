@@ -26,7 +26,7 @@ namespace Group07.Chains
         [SerializeField] private float liftDuration = 0.9f;
 
         [Header("颤抖（S3 保持时）")]
-        [SerializeField] private float trembleAmplitude = 0.006f;
+        [SerializeField] private float trembleAmplitude = 0.010f;
         [SerializeField] private float trembleSpeed = 42f;
 
         private Quaternion[] restRotations;
