@@ -167,7 +167,7 @@ namespace Group07.Story.UI
         {
             if (actionLabel == "前屈")
             {
-                return "站到场地中央，身体前屈，让双手依次触碰身前出现的目标星星。";
+                return "站稳，保持躯干直立。向前抬起亮星同侧的手臂，依次触碰身前的目标。";
             }
 
             if (actionLabel == "体侧内旋")

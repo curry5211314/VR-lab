@@ -1,58 +1,27 @@
-# TiCeNX
+# 第 07 组肩部动作体验
 
-HandType=L_Hand / R_Hand（分别对应左侧 / 右侧训练）。
+面向 18–30 岁大学生。玩家在野生动物救助站或超市完成一组肩部动作。动作命中推进场景任务，公共界面负责引导、进度、结算和重玩。
 
-## 1. 环境与打开方式
+## 打开工程
 
-| 项目 | 配置 |
-| --- | --- |
-| 工程目录 | `E:\VR\TiCeNX` |
-| Unity | `2022.3.62f1c1` |
-| 产品名 | `TiCeNX` |
-| Android 应用标识 | `com.cc.TiCeNX` |
-| 唯一主场景 | `Assets/Standard main.unity` |
-| 渲染管线 | URP `14.0.12` |
+1. 在 Unity Hub 中打开本目录，使用 Unity `2022.3.62f3`。克隆仓库后运行 `git lfs pull` 取得大文件资源。
+2. 打开 `Assets/Scenes/Bootstrap.unity`。正式构建包含 `Bootstrap`、`Theme_Rescue`、`Theme_Market`，启动场景为 `Bootstrap`。
+3. 选择主题和任务，读完引导后开始。完成或超时的目标都会推进轮次。有效次数只在命中时增加，结算后可以重玩或返回链路菜单。
+4. 无头显时可从 Unity 菜单打开 `Group07 → 前屈投喂桌面测试`，用按钮模拟命中与超时，并保存 Game 画面。
 
-## 2. 本地操作说明
+## 主题与链路
 
-1. 佩戴并校准设备，确认追踪与活动空间正常。
-2. 在 `Popup_Net` 的臂长滑块设定 50–70 cm，首次默认 60 cm；通过 `shoulderLeng` 保存到本机。必须在生成目标之前设置，之后修改不会自动重新生成已有目标。
-3. 选择本组训练，进入训练界面并观看现有示范/引导。
-4. 使用开始按钮生成目标，同时启动 CSV 记录。开始按钮随后禁用，防止重复生成。
-5. 按引导触碰目标并观察计分和奖励。参考按钮切换参考人物前移/还原，使用参考前移功能后，只是将星星以及识别人体骨骼画面前移，不影响碰撞箱的位置。
-6. 结束时通过返回菜单按钮停止并保存记录，再加载主场景。
+| 主题 | 前屈 | 体侧内旋 |
+| --- | --- | --- |
+| 野生动物救助站 | 投喂，`Rescue_Feed` | 护理，`Rescue_Care` |
+| 超市理货 | 补货，`Market_Restock` | 回收，`Market_Recycle` |
 
-## 3. 数据记录与导出
+各链路的脚本、预制体及专用素材位于 `Assets/Chains/`。救助站共享素材位于 `Assets/Themes/Rescue/`。故事框架、动作适配器、场景配置分别在 `Assets/StoryFramework/`、`Assets/ActionCore/`、`Assets/Scenes/`。
 
-当前采集器是 `Assets/Scripts/Tool/DoubleSpace2Csv.cs`，按约 30 Hz 的定时逻辑采样；开始生成目标时启动记录，返回菜单时停止并写入文件。
+## PICO 构建与验收
 
-- 目录：`Application.persistentDataPath/APPData`。
-- 文件名：`FitRecord_{MMdd_HHmmss}_{动作名称}_{fileIndex:D2}.csv`。
-- Android 通常为 `/storage/emulated/0/Android/data/com.cc.TiCeNX/files/APPData`，以设备实际路径与权限为准。
-- 保存后通过允许的文件访问方式导出；已有 ADB 访问条件时可用 `adb pull /sdcard/Android/data/com.cc.TiCeNX/files/APPData <电脑目标目录>`。
+使用 Android Build Support、Android SDK & NDK Tools、OpenJDK，构建目标为 Android / ARM64 / IL2CPP，Minimum 与 Target API 为 29。应用包名为 `com.course.group07.ticenx`。部署后先完成设备校准，再检查双手目标生成、手部命中、超时反馈、重玩和返回。验收状态见 [设计、实现与验收记录](../设计文档/第07组_设计实现与验收.md)。
 
-| CSV 列 | 含义 |
-| --- | --- |
-| User | 设备标识，不是人工登记的受试者编号；共享前注意脱敏 |
-| Action / Difficulty | 动作名称与当前难度 |
-| Arm length / HandType | 启动时臂长（cm）及原代码的训练侧别字段 |
-| DateTime | 本地时间 `MM-dd HH:mm:ss`，非高精度时间戳 |
-| Score | 累计分数 |
-| StarL / StarR | 左右目标触发索引，不是奖励星数 |
-| Pain | 周期记录 NONE，手柄事件 L/R，不是数值量表 |
-| frameIndex | 内部序号 |
-| 左右肩、肘、手 XYZ | 共 18 列，世界坐标，不是关节角度 |
+## 训练记录
 
-## 4. 工程结构
-
-| 位置 | 用途 |
-| --- | --- |
-| Assets/Standard main.unity | 唯一主场景与对象绑定 |
-| Assets/Scripts/MainControl.cs | 本组流程、臂长、计分、返回及记录 |
-| Assets/Scripts/ActionButton.cs | 本组课程选择 |
-| Assets/Scripts/StarCreater.cs、Star.cs | 本组目标生成和公共碰撞 |
-| Assets/Tools/_IKDemno/IKControl.cs | 公共 IK 与本组实际使用的示范方法 |
-| Assets/Scripts/Old | 公共身体追踪 |
-| Assets/Scripts/UDP_Pad | 平板连接与远程命令 |
-| Assets/Scripts/Tool | CSV 与公共辅助类 |
-| Packages、ProjectSettings | SDK 与项目配置 |
+运行记录由 `Assets/Scripts/Tool/DoubleSpace2Csv.cs` 生成，文件名格式为 `FitRecord_{MMdd_HHmmss}_{动作名称}_{fileIndex:D2}.csv`。`FitData.csv` 记录结算的命中、失误、用时和星级。两类文件保存在 `Application.persistentDataPath/APPData`，Android 上的具体路径以设备为准。文件中的 `User` 列包含设备标识，共享测试样例前需脱敏。
