@@ -11399,6 +11399,12 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 458784186}
   m_SourcePrefab: {fileID: 100100000, guid: fc61e025696888d40a1b8124de54bd74, type: 3}
+--- !u!1 &8978543995572762002 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7650144203950930352, guid: fc61e025696888d40a1b8124de54bd74,
+    type: 3}
+  m_PrefabInstance: {fileID: 458784181}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &458784182 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 7650144204168665993, guid: fc61e025696888d40a1b8124de54bd74,
@@ -17070,6 +17076,7 @@ GameObject:
   - component: {fileID: 655494340}
   - component: {fileID: 655494339}
   - component: {fileID: 655494338}
+  - component: {fileID: 8978543995572762001}
   m_Layer: 0
   m_Name: '[Story]'
   m_TagString: Untagged
@@ -17077,6 +17084,19 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &8978543995572762001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 655494337}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab0b10a6fab44deeb9218ddebf029a3d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  legacyBackdrop: {fileID: 8978543995572762002}
 --- !u!114 &655494338
 MonoBehaviour:
   m_ObjectHideFlags: 0

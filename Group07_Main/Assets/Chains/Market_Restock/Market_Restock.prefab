@@ -10,7 +10,6 @@ GameObject:
   m_Component:
   - component: {fileID: 8215946871448067665}
   - component: {fileID: 1763587210860318659}
-  - component: {fileID: 2616833300973373576}
   m_Layer: 0
   m_Name: Market_Restock
   m_TagString: Untagged
@@ -43,20 +42,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 35e7d4340d6ae9b4095d117ed3aa6c56, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  actionAdapter: {fileID: 2616833300973373576}
---- !u!114 &2616833300973373576
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6125020241389644156}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9ef7381f183fd3740844911757c18fa6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  roundController: {fileID: 0}
-  endIndex: 7
+  m_Name:
+  m_EditorClassIdentifier:
+  storePrefab: {fileID: 8574347448004936375, guid: 0e66991dc3b671d44bff5be409475749, type: 3}
+  font: {fileID: 12800000, guid: 666575530aea0e641a09df3fa04b0696, type: 3}
