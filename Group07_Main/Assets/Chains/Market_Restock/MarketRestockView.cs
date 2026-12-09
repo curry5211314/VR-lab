@@ -11,6 +11,7 @@ internal sealed class MarketRestockView : IDisposable
     private static readonly Color Cream = new Color32(232, 228, 208, 255);
     private static readonly Color Left = new Color32(253, 186, 76, 255);
     private static readonly Color Right = new Color32(104, 224, 188, 255);
+    private static readonly Color Missed = new Color32(240, 150, 128, 255);
 
     private readonly GameObject root;
     private readonly MarketRestockWorld world;
@@ -19,12 +20,11 @@ internal sealed class MarketRestockView : IDisposable
     private readonly RectTransform panel;
     private readonly RectTransform intro;
     private readonly RectTransform training;
-    private readonly RectTransform handoff;
+    private readonly Button backButton;
     private readonly Image[] progressCells;
     private readonly Text preparation;
     private readonly Text progress;
     private readonly Text feedback;
-    private readonly Text recycleInstruction;
     private readonly Text[] markerLabels = new Text[2];
     private readonly string[] markerSides = { "左", "右" };
     private readonly string[] shownMarker = new string[2];
@@ -32,7 +32,7 @@ internal sealed class MarketRestockView : IDisposable
     private readonly AudioClip stockedSound;
 
     public MarketRestockView(Camera camera, Font font, MarketRestockWorld world, int perSide, bool desktop,
-        Action start, Action recycle, Action back)
+        Action start, Action back)
     {
         this.font = font;
         total = perSide * 2;
@@ -45,7 +45,7 @@ internal sealed class MarketRestockView : IDisposable
         for (int side = 0; side < markerLabels.Length; side++)
         {
             markerLabels[side] = WorldLabel(world.Marker(side), markerSides[side],
-                new Vector3(0f, 0.079f, -0.02f), new Vector2(150f, 33f), 23, Ink, Paper, 0.00110f);
+                new Vector3(0f, 0.079f, -0.02f), new Vector2(205f, 36f), 23, Ink, Paper, 0.00110f);
         }
 
         audio = root.AddComponent<AudioSource>();
@@ -64,8 +64,8 @@ internal sealed class MarketRestockView : IDisposable
         Fill(intro, Paper);
         Fill(Rect(intro, "顶部色条", 0, 177, 500, 8), Left);
         Label(intro, "鲜选超市 / 营业前", -202, 135, 404, 30, 21, Ink);
-        Label(intro, "营业前理货", -202, 82, 404, 60, 46, Ink, bold: true);
-        Label(intro, "先上架商品，再回收拆下的空盒。", -202, 28, 404, 37, 22, Ink);
+        Label(intro, "前屈补货", -202, 82, 404, 60, 46, Ink, bold: true);
+        Label(intro, "向前抬臂，把商品放入亮起的货位。", -202, 28, 404, 37, 22, Ink);
         Label(intro, desktop ? "鼠标按住物品，沿标记拖放。" : "靠近物品按住侧握键，放好后松开。", -202, -12, 404, 37, 21, Ink);
         preparation = Label(intro, "", -202, -62, 404, 57, 19, Ink);
         Button(intro, "开始补货", -103, -126, 198, 56, Ink, Paper, start);
@@ -74,7 +74,7 @@ internal sealed class MarketRestockView : IDisposable
         training = Rect(panel, "补货进度", 0, 0, 492, 143);
         Fill(training, Ink);
         progress = Label(training, "", -221, 43, 296, 33, 28, Paper, bold: true);
-        Button(training, "返回菜单", 162, 39, 126, 42, Cream, Ink, back);
+        backButton = Button(training, "返回菜单", 162, 39, 126, 42, Cream, Ink, back);
         progressCells = new Image[total];
         float cellWidth = 444f / total;
         for (int i = 0; i < total; i++)
@@ -86,17 +86,7 @@ internal sealed class MarketRestockView : IDisposable
         feedback = Label(training, "", -221, -38, 442, 48, 20, Paper);
         SetProgress(0);
 
-        handoff = Rect(panel, "交接 · 空盒回收", 0, 0, 465, 276);
-        Fill(handoff, Paper);
-        Fill(Rect(handoff, "顶部色条", 0, 134, 465, 8), Right);
-        Label(handoff, "货架已补齐", -185, 81, 370, 48, 38, Ink, bold: true);
-        Label(handoff, "回收补货后留下的两个空盒。", -185, 25, 370, 37, 22, Ink);
-        recycleInstruction = Label(handoff, desktop ? "按住空盒并沿亮点拖到回收筐。" : "向下看，屈肘贴身，握住空盒向内转。", -185, -18, 370, 40, 19, Ink);
-        Button(handoff, "开始回收", -94, -82, 175, 52, Ink, Paper, recycle);
-        Button(handoff, "返回菜单", 94, -82, 175, 52, Cream, Ink, back);
-
         training.gameObject.SetActive(false);
-        handoff.gameObject.SetActive(false);
     }
 
     public void ShowIntroduction(int armLength, bool desktop)
@@ -106,25 +96,14 @@ internal sealed class MarketRestockView : IDisposable
         panel.localPosition = new Vector3(0f, -0.04f, 1.53f);
     }
 
-    public void ShowStage(bool recycling)
+    public void ShowStage()
     {
         intro.gameObject.SetActive(false);
-        handoff.gameObject.SetActive(false);
         panel.localPosition = new Vector3(0f, 0.44f, 1.66f);
         training.gameObject.SetActive(true);
-        if (recycling)
-        {
-            foreach (Image cell in progressCells) cell.gameObject.SetActive(false);
-            progress.text = "已回收 0 / 2 盒";
-        }
     }
 
-    public void ShowTrackingNeeded(bool recycling)
-    {
-        const string message = "等待身体追踪，请确认设备已校准。";
-        if (recycling) recycleInstruction.text = message;
-        else preparation.text = message;
-    }
+    public void ShowTrackingNeeded() => preparation.text = "等待身体追踪，请确认设备已校准。";
 
     public void RecordStock(int side, int slot, int stocked)
     {
@@ -133,18 +112,13 @@ internal sealed class MarketRestockView : IDisposable
         audio.PlayOneShot(stockedSound);
     }
 
-    public void RecordRecycle(int count)
+    public void RecordMiss(int side, int slot, string message)
     {
-        progress.text = $"已回收 {count} / 2 盒";
-        audio.PlayOneShot(stockedSound);
+        progressCells[side * (total / 2) + slot].color = Missed;
+        SetFeedback(message);
     }
 
-    public void ShowHandoff()
-    {
-        training.gameObject.SetActive(false);
-        panel.localPosition = new Vector3(0f, 0.19f, 1.66f);
-        handoff.gameObject.SetActive(true);
-    }
+    public void Finish() => backButton.gameObject.SetActive(false);
 
     public void SetMarker(int side, bool visible, Vector3 position, string label)
     {
@@ -230,7 +204,7 @@ internal sealed class MarketRestockView : IDisposable
         return image;
     }
 
-    private void Button(Transform parent, string caption, float x, float y, float width, float height,
+    private Button Button(Transform parent, string caption, float x, float y, float width, float height,
         Color background, Color foreground, Action onClick)
     {
         RectTransform rect = Rect(parent, caption, x, y, width, height);
@@ -244,6 +218,7 @@ internal sealed class MarketRestockView : IDisposable
         button.colors = colors;
         button.onClick.AddListener(() => onClick());
         Label(rect, caption, 0, 0, width, height, 22, foreground, TextAnchor.MiddleCenter, true);
+        return button;
     }
 
     private static AudioClip Tone(string name, params float[] frequencies)

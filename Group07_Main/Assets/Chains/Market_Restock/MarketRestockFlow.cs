@@ -8,7 +8,7 @@ namespace Group07.Chains
     public sealed class MarketRestockFlow : StoryFlowBase, IStoryGuideProvider
     {
         private const int SlotsPerSide = 4;
-        private const int ProductCount = SlotsPerSide * 2;
+        private static readonly float[] TimeLimits = { 8f, 6f, 4f };
 
         [SerializeField] private MarketRestockWorld storePrefab;
         [SerializeField] private Font font;
@@ -22,13 +22,12 @@ namespace Group07.Chains
         private DoubleSpace2Csv csv;
         private MainControl action;
         private int difficulty;
-        private bool recycling;
         private bool ownsStage;
         private bool ownsRecording;
 
         public override string ChainId => "Market_Restock";
-        public override string DisplayName => "营业前理货 · 上架 8 件、回收 2 盒";
-        public override int TargetCount => ProductCount + 2;
+        public override string DisplayName => "前屈补货";
+        public override int TargetCount => SlotsPerSide * 2;
 
         private int ArmLength => action.shoulderLength > 0 ? action.shoulderLength
             : Mathf.Max(1, Mathf.RoundToInt(PlayerPrefs.GetFloat("shoulderLeng", 60f)));
@@ -42,8 +41,8 @@ namespace Group07.Chains
 
         public List<StoryGuidePanel.GuideStep> BuildGuideSteps() => new List<StoryGuidePanel.GuideStep>
         {
-            new StoryGuidePanel.GuideStep { title = "前屈补货", body = "拿起商品，向前抬臂送到亮起的托盘，松手上架。左右各补 4 件。" },
-            new StoryGuidePanel.GuideStep { title = "内旋回收", body = "补货结束后从取货筐拿起空盒，贴肘沿亮点向内转，到回收筐后松手。" },
+            new StoryGuidePanel.GuideStep { title = "前屈补货", body = "拿起商品，向前抬臂送到亮起的托盘，松手上架。左右各有 4 个货位。" },
+            new StoryGuidePanel.GuideStep { title = "留意空位", body = "从拿起商品开始计时。超时会标出未填的货位，这次不计入上架数，随后继续下一个货位。" },
 #if UNITY_EDITOR
             new StoryGuidePanel.GuideStep { title = "桌面试玩", body = "按住鼠标左键拖动物品，到目的地再松开。" }
 #else
@@ -78,8 +77,8 @@ namespace Group07.Chains
             }
             store = Instantiate(storePrefab, transform);
             task = store.gameObject.AddComponent<MarketRestockTask>();
-            task.Initialize(context.mainCamera, font, store, SlotsPerSide, ArmLength,
-                StartStage, RecordPlacement, Leave, FindWrist(csv.tf_handL), FindWrist(csv.tf_handR));
+            task.Initialize(context.mainCamera, font, store, SlotsPerSide, ArmLength, TimeLimits[difficulty],
+                StartStage, RecordAttempt, Leave, FindWrist(csv.tf_handL), FindWrist(csv.tf_handR));
         }
 
         private static Collider FindWrist(Transform joint) => joint != null ? joint.GetComponentInChildren<Collider>() : null;
@@ -95,14 +94,12 @@ namespace Group07.Chains
             targets.Clear();
         }
 
-        private BoxCollider[][] StartStage(bool recycle, bool desktop, Transform heading)
+        private BoxCollider[][] StartStage(bool desktop, Transform heading)
         {
-            recycling = recycle;
-            action.OnSceneInit(recycle ? ActionAnim.TiCeNXuan_Both : ActionAnim.QianQu, difficulty, SlotsPerSide,
-                null, string.Empty, 0);
+            action.OnSceneInit(ActionAnim.QianQu, difficulty, SlotsPerSide, null, string.Empty, 0);
             ownsStage = true;
             action.handIndex = "Double";
-            action.actName = recycle ? "体侧内旋" : "前屈";
+            action.actName = "前屈";
             int armLength = ArmLength;
             if (!desktop)
             {
@@ -114,12 +111,12 @@ namespace Group07.Chains
             if (spine == null) spine = context.bodyRoot;
             return new[]
             {
-                MakeRoute(0, recycle, desktop, heading, spine, recycle ? csv.tf_elbowL : csv.tf_shoulderL, armLength),
-                MakeRoute(1, recycle, desktop, heading, spine, recycle ? csv.tf_elbowR : csv.tf_shoulderR, armLength)
+                MakeRoute(0, desktop, heading, spine, csv.tf_shoulderL, armLength),
+                MakeRoute(1, desktop, heading, spine, csv.tf_shoulderR, armLength)
             };
         }
 
-        private static BoxCollider[] MakeRoute(int sideIndex, bool recycle, bool desktop, Transform heading,
+        private static BoxCollider[] MakeRoute(int sideIndex, bool desktop, Transform heading,
             Transform spine, Transform joint, float armLength)
         {
             float side = sideIndex == 0 ? -1f : 1f;
@@ -127,23 +124,16 @@ namespace Group07.Chains
             var route = new GameObject(sideIndex == 0 ? "左手动作路径" : "右手动作路径").transform;
             route.SetParent(parent, false);
             var targets = new BoxCollider[SlotsPerSide + 1];
-            float radius = recycle ? (armLength / 100f + .02f) * .5f : armLength / 100f;
-            Vector3 pivot = desktop ? Vector3.zero : joint.position;
-            if (!desktop && !recycle) pivot += heading.right * (side * .05f);
-            Quaternion direction = Quaternion.Euler(90f, 0f, 0f);
+            float radius = armLength / 100f;
+            Vector3 pivot = desktop ? Vector3.zero : joint.position + heading.right * (side * .05f);
 
             for (int index = 0; index < targets.Length; index++)
             {
-                if (recycle)
-                {
-                    // Three pitch steps followed by two mirrored inward steps, as in TiCeNX.
-                    direction *= index < 3 ? Quaternion.Euler(-30f, 0f, 0f) : Quaternion.Euler(0f, -side * 20f, 0f);
-                }
-                else direction = Quaternion.Euler(90f - index * 30f, 0f, 0f);
+                Quaternion direction = Quaternion.Euler(90f - index * 30f, 0f, 0f);
 
                 var target = new GameObject("理货定位 " + index).transform;
                 target.SetParent(route, false);
-                target.SetPositionAndRotation(desktop ? DesktopPoint(heading, side, index, recycle)
+                target.SetPositionAndRotation(desktop ? DesktopPoint(heading, side, index)
                     : pivot + heading.rotation * (direction * Vector3.forward * radius), heading.rotation);
                 var box = target.gameObject.AddComponent<BoxCollider>();
                 box.size = Vector3.one * .10f;
@@ -155,27 +145,25 @@ namespace Group07.Chains
             return targets;
         }
 
-        private static Vector3 DesktopPoint(Transform heading, float side, int index, bool recycle)
+        private static Vector3 DesktopPoint(Transform heading, float side, int index)
         {
-            return heading.TransformPoint(recycle
-                ? new Vector3(side * (.66f - index * .125f), -.46f + Mathf.Min(index, 2) * .12f, 1.68f)
-                : new Vector3(side * (index == 0 ? .48f : .52f), -.49f + index * .19f, 1.62f));
+            return heading.TransformPoint(new Vector3(side * (index == 0 ? .48f : .52f), -.49f + index * .19f, 1.62f));
         }
 
-        private void RecordPlacement(int side, int index, int count, bool stageFinished)
+        private void RecordAttempt(int side, int index, int count, bool hit)
         {
             if (side == 0) action.triggerIndex_L = index;
             else action.triggerIndex_R = index;
             action.score = count;
             if (ownsRecording) csv.RecFIT("NONE");
-            if (stageFinished) StopRecording();
-            StoryActionBus.RaiseTargetHit(recycling ? ProductCount + side + 1 : side * SlotsPerSide + index, side == 0);
+            int targetId = side * SlotsPerSide + index;
+            if (hit) StoryActionBus.RaiseTargetHit(targetId, side == 0);
+            else StoryActionBus.RaiseTargetMiss(targetId);
         }
 
         public override void OnRoundComplete(StoryRoundResult result)
         {
             StopRecording();
-            if (action != null) action.actName = "超市理货";
         }
 
         public override void OnRoundAbort() => ClearShift();

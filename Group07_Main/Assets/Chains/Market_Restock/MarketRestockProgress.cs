@@ -1,7 +1,7 @@
 public sealed class MarketRestockProgress
 {
     private readonly int perSide;
-    private readonly int[] stocked = new int[2];
+    private readonly int[] attempted = new int[2];
 
     public MarketRestockProgress(int perSide)
     {
@@ -9,16 +9,17 @@ public sealed class MarketRestockProgress
         this.perSide = perSide;
     }
 
-    public int StockedCount => stocked[0] + stocked[1];
-    public int StockedOnSide(int side) => stocked[side];
-    public bool IsComplete => StockedCount == perSide * 2;
-    public bool SideComplete(int side) => stocked[side] == perSide;
+    public int StockedCount { get; private set; }
+    public int NextSlot(int side) => attempted[side] + 1;
+    public bool IsComplete => SideComplete(0) && SideComplete(1);
+    public bool SideComplete(int side) => attempted[side] == perSide;
 
-    public bool TryStock(int side, int targetIndex)
+    public bool TryResolve(int side, int targetIndex, bool hit)
     {
-        if (SideComplete(side) || targetIndex != stocked[side] + 1) return false;
+        if (SideComplete(side) || targetIndex != NextSlot(side)) return false;
 
-        stocked[side]++;
+        attempted[side]++;
+        if (hit) StockedCount++;
         return true;
     }
 }

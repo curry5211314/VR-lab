@@ -18,8 +18,6 @@ public sealed class MarketRestockWorld : MonoBehaviour
         [NonSerialized] public Vector3[] productOffsets;
         [NonSerialized] public Quaternion[] productRotations;
         [NonSerialized] public Transform pickup;
-        [NonSerialized] public Transform recycleBin;
-        [NonSerialized] public Transform emptyBox;
         [NonSerialized] public int extended = -1;
     }
 
@@ -31,6 +29,7 @@ public sealed class MarketRestockWorld : MonoBehaviour
     private void Awake()
     {
         if (previewCamera != null) previewCamera.enabled = false;
+        if (recycleStation != null) recycleStation.SetActive(false);
     }
 
     public bool HasShelfSlots(int count)
@@ -53,6 +52,7 @@ public sealed class MarketRestockWorld : MonoBehaviour
     }
 
     public Transform Marker(int side) => shelves[side].marker;
+    public Vector3 ShelfPosition(int side, int slot) => shelves[side].trays[slot].bounds.center;
 
     public void SetShelfTarget(int side, int slot)
     {
@@ -78,36 +78,25 @@ public sealed class MarketRestockWorld : MonoBehaviour
             shelf.productRotations[i] = shelf.products[i].localRotation;
             shelf.home[i] = shelf.productParents[i].localPosition;
         }
-        shelf.pickup = MakeContainer(side == 0 ? "左取货筐" : "右取货筐", idleTray, shelf.highlight, false);
-        shelf.recycleBin = MakeContainer(side == 0 ? "左空盒回收筐" : "右空盒回收筐", idleTray, shelf.highlight, true);
-        shelf.emptyBox = MakeEmptyBox(shelf.pickup);
+        shelf.pickup = MakeContainer(side == 0 ? "左取货筐" : "右取货筐", idleTray, shelf.highlight);
     }
 
-    public void ShowWorkPoint(int side, bool active, Vector3 contact, int step, bool recycling, bool terminal, int slot)
+    public void ShowWorkPoint(int side, bool active, Vector3 contact, int step, int slot)
     {
         Shelf shelf = shelves[side];
         bool showPickup = active && step == 0;
         shelf.pickup.gameObject.SetActive(showPickup);
-        shelf.recycleBin.gameObject.SetActive(active && recycling && terminal);
-        if (showPickup) PositionContainer(shelf.pickup, contact);
-        if (active && recycling && terminal) PositionContainer(shelf.recycleBin, contact);
-
         if (showPickup)
         {
-            if (recycling) shelf.emptyBox.gameObject.SetActive(true);
-            else PutInBasket(shelf, slot, contact);
+            shelf.pickup.position = contact + transform.forward * .032f - transform.up * .085f;
+            PutInBasket(shelf, slot, contact);
         }
 
-        if (active && !recycling && step > 0)
+        if (active && step > 0)
         {
             shelf.extended = slot;
             shelf.productParents[slot].position = contact + transform.forward * .045f - transform.up * .09f;
         }
-    }
-
-    private void PositionContainer(Transform container, Vector3 contact)
-    {
-        container.position = contact + transform.forward * .032f - transform.up * .085f;
     }
 
     private void PutInBasket(Shelf shelf, int slot, Vector3 contact)
@@ -129,8 +118,7 @@ public sealed class MarketRestockWorld : MonoBehaviour
     public void MoveHeld(int side, Vector3 position, Quaternion rotation, Vector3 forwardOffset)
     {
         Shelf shelf = shelves[side];
-        Transform item = shelf.pickup.gameObject.activeSelf && shelf.emptyBox.gameObject.activeSelf
-            ? shelf.emptyBox : shelf.held;
+        Transform item = shelf.held;
         if (item == null && shelf.activeSlot >= 0) item = shelf.products[shelf.activeSlot];
         if (item == null) return;
 
@@ -139,11 +127,11 @@ public sealed class MarketRestockWorld : MonoBehaviour
         item.SetPositionAndRotation(position - transform.up * .058f + forwardOffset, rotation);
     }
 
-    public bool MousePointsAtPickup(int side, bool recycling, Ray ray)
+    public bool MousePointsAtPickup(int side, Ray ray)
     {
         Shelf shelf = shelves[side];
         if (!shelf.pickup.gameObject.activeSelf) return false;
-        Transform item = recycling ? shelf.emptyBox : shelf.products[shelf.activeSlot];
+        Transform item = shelf.products[shelf.activeSlot];
         foreach (MeshRenderer part in item.GetComponentsInChildren<MeshRenderer>())
             if (part.bounds.IntersectRay(ray)) return true;
         return false;
@@ -176,63 +164,32 @@ public sealed class MarketRestockWorld : MonoBehaviour
         socket.localPosition = home;
     }
 
-    public void ShowRecyclingStation()
-    {
-        if (recycleStation != null) recycleStation.SetActive(true);
-    }
+    public void ReturnHeld(int side) => shelves[side].held = null;
 
-    public void ReturnHeld(int side, bool recycling)
+    public void LeaveVacant(int side, int slot)
     {
         Shelf shelf = shelves[side];
-        if (recycling)
-        {
-            shelf.emptyBox.SetParent(shelf.pickup, false);
-            shelf.emptyBox.SetLocalPositionAndRotation(new Vector3(0, .04f, 0), Quaternion.identity);
-        }
+        Transform product = shelf.products[slot];
+        Transform socket = shelf.productParents[slot];
+        product.gameObject.SetActive(false);
+        product.SetParent(socket, false);
+        product.SetLocalPositionAndRotation(shelf.productOffsets[slot], shelf.productRotations[slot]);
+        socket.localPosition = shelf.home[slot];
         shelf.held = null;
+        shelf.extended = -1;
     }
 
-    public void Deposit(int side)
-    {
-        Shelf shelf = shelves[side];
-        Transform box = shelf.emptyBox;
-        if (recycleStation != null)
-        {
-            box.SetPositionAndRotation(shelf.recycleBin.position + transform.up * .04f, transform.rotation);
-            box.SetParent(recycleStation.transform, true);
-            StartCoroutine(RetractSocket(box, new Vector3(side == 0 ? -.09f : .09f, .04f, 0f)));
-        }
-        else box.gameObject.SetActive(false);
-        shelf.held = null;
-    }
-
-    private Transform MakeContainer(string label, Material material, Material rim, bool deep)
+    private Transform MakeContainer(string label, Material material, Material rim)
     {
         var basket = new GameObject(label).transform;
         basket.SetParent(transform, false);
-        float height = deep ? .15f : .058f;
+        const float height = .058f;
         AddBox(basket, "筐底", new Vector3(0, 0, 0), new Vector3(.19f, .022f, .16f), material);
         AddBox(basket, "后沿", new Vector3(0, height * .5f, .078f), new Vector3(.19f, height, .018f), rim);
         for (int side = -1; side <= 1; side += 2)
             AddBox(basket, "侧沿", new Vector3(side * .089f, height * .5f, 0), new Vector3(.017f, height, .16f), rim);
         basket.gameObject.SetActive(false);
         return basket;
-    }
-
-    private Transform MakeEmptyBox(Transform parent)
-    {
-        var box = new GameObject("待回收空盒").transform;
-        box.SetParent(parent, false);
-        box.localPosition = new Vector3(0, .04f, 0);
-        Material paper = shelves[0].products[0].GetComponentInChildren<MeshRenderer>(true).sharedMaterial;
-        AddBox(box, "盒底", new Vector3(0, 0, 0), new Vector3(.13f, .013f, .10f), paper);
-        for (int side = -1; side <= 1; side += 2)
-        {
-            AddBox(box, "折起盒壁", new Vector3(side * .058f, .024f, 0), new Vector3(.012f, .05f, .10f), paper);
-            AddBox(box, "折起盒壁", new Vector3(0, .024f, side * .045f), new Vector3(.13f, .05f, .012f), paper);
-        }
-        box.gameObject.SetActive(false);
-        return box;
     }
 
     private static void AddBox(Transform parent, string label, Vector3 center, Vector3 size, Material material)
